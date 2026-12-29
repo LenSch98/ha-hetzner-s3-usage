@@ -64,6 +64,52 @@ async def test_all_pages_are_read(hass, moto_s3) -> None:
     assert usage.current == 5015
 
 
+async def test_ceph_uploads(hass) -> None:
+    """Names are sent back unchanged and finished uploads are skipped."""
+    base = "https://demo.fsn1.your-objectstorage.com/"
+    upload = "<Upload><Key>{}</Key><UploadId>2~x</UploadId></Upload>"
+
+    async def ceph(url, region, params):
+        assert "encoding-type" not in params
+        if "versions" in params:
+            body = (
+                "<R><Version><Key>a&#x01;b</Key><IsLatest>true</IsLatest><Size>5</Size>"
+                "<LastModified>2026-12-24T16:51:00.000Z</LastModified></Version></R>"
+            )
+        elif "uploads" in params:
+            names = ("Fotos/a b+ü%20.jpg", "done")
+            body = f"<R>{''.join(upload.format(name) for name in names)}</R>"
+        elif url == f"{base}Fotos/a%20b%2B%C3%BC%2520.jpg":
+            body = "<R><Part><Size>700</Size></Part></R>"
+        else:
+            assert url == f"{base}done"
+            raise s3.S3Error(404, "NoSuchKey")
+        return s3._parse(body.encode())
+
+    client = s3.S3Client(async_get_clientsession(hass), "k", "s")
+    with patch.object(client, "_get", ceph):
+        usage = await client.usage("fsn1", "demo", EARLY, EARLY)
+    assert (usage.objects, usage.current, usage.hidden) == (1, 5, 700)
+
+
+async def test_page_marker_is_not_decoded(hass) -> None:
+    pages = [
+        "<R><IsTruncated>true</IsTruncated><NextKeyMarker>a+b%20c</NextKeyMarker>"
+        "<NextVersionIdMarker>null</NextVersionIdMarker></R>",
+        "<R><IsTruncated>false</IsTruncated></R>",
+        "<R><IsTruncated>false</IsTruncated></R>",
+    ]
+    client = s3.S3Client(async_get_clientsession(hass), "k", "s")
+    answers = [s3._parse(page.encode()) for page in pages]
+    with patch.object(client, "_get", AsyncMock(side_effect=answers)) as get:
+        await client.usage("fsn1", "demo", EARLY, EARLY)
+    assert get.call_args_list[1].args[2] == {
+        "versions": "",
+        "key-marker": "a+b%20c",
+        "version-id-marker": "null",
+    }
+
+
 async def test_refused(hass, moto_s3) -> None:
     client = s3.S3Client(async_get_clientsession(hass), "k", "s")
     with pytest.raises(s3.S3Error, match="NoSuchBucket"):

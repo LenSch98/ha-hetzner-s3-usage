@@ -7,7 +7,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 import hashlib
 import hmac
-from urllib.parse import quote, unquote_plus
+import re
+from urllib.parse import quote
 from xml.etree import ElementTree as ET
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
@@ -21,6 +22,9 @@ MIN_BILLED_OBJECT = 64_000
 ATTEMPTS = 3
 TIMEOUT = ClientTimeout(total=120)
 EMPTY_HASH = hashlib.sha256(b"").hexdigest()
+
+# Control characters in object names, which the server writes but XML 1.0 forbids.
+FORBIDDEN_XML = re.compile(rb"&#x(?:0[0-8bce-f]|1[0-9a-f]);", re.IGNORECASE)
 
 
 class S3ConnectionError(Exception):
@@ -93,7 +97,7 @@ def _query(params: dict[str, str]) -> str:
 
 
 def _parse(body: bytes) -> ET.Element:
-    root = ET.fromstring(body)
+    root = ET.fromstring(FORBIDDEN_XML.sub(b"?", body))
     for element in root.iter():
         element.tag = element.tag.rpartition("}")[2]
     return root
@@ -145,20 +149,20 @@ class S3Client:
     async def _pages(
         self, location: str, bucket: str, params: dict[str, str], markers: dict[str, str]
     ):
-        """Yield all pages; markers maps request parameter to response element."""
+        """Yield all pages; markers maps request parameter to response element.
+
+        No encoding-type is requested: Ceph then returns encoded names without
+        saying so, and which ones differs between its versions.
+        """
         url = BUCKET_URL.format(bucket=bucket, location=location)
         while True:
             root = await self._get(url, location, params)
             yield root
             if root.findtext("IsTruncated") != "true":
                 return
-            encoded = root.findtext("EncodingType") == "url"
             following = dict(params)
             for param, element in markers.items():
-                value = root.findtext(element) or ""
-                if encoded and param == "key-marker":
-                    value = unquote_plus(value)
-                following[param] = value
+                following[param] = root.findtext(element) or ""
             if following == params:
                 raise S3ConnectionError(f"{bucket}: listing does not advance")
             params = following
@@ -181,7 +185,7 @@ class S3Client:
         async for page in self._pages(
             location,
             bucket,
-            {"versions": "", "encoding-type": "url"},
+            {"versions": ""},
             {"key-marker": "NextKeyMarker", "version-id-marker": "NextVersionIdMarker"},
         ):
             for version in page.iterfind("Version"):
@@ -202,16 +206,14 @@ class S3Client:
         async for page in self._pages(
             location,
             bucket,
-            {"uploads": "", "encoding-type": "url"},
+            {"uploads": ""},
             {"key-marker": "NextKeyMarker", "upload-id-marker": "NextUploadIdMarker"},
         ):
-            encoded = page.findtext("EncodingType") == "url"
             for upload in page.iterfind("Upload"):
-                key = upload.findtext("Key") or ""
                 size = await self._upload_size(
                     location,
                     bucket,
-                    unquote_plus(key) if encoded else key,
+                    upload.findtext("Key") or "",
                     upload.findtext("UploadId") or "",
                 )
                 usage.hidden += size
@@ -230,7 +232,8 @@ class S3Client:
             try:
                 root = await self._get(url, location, params)
             except S3Error as err:
-                if err.code == "NoSuchUpload":  # finished in the meantime
+                # Finished in the meantime; Ceph says NoSuchKey, AWS NoSuchUpload.
+                if err.code in ("NoSuchKey", "NoSuchUpload"):
                     return 0
                 raise
             size += sum(int(s.text or 0) for s in root.iterfind("Part/Size"))
