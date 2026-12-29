@@ -1,0 +1,9 @@
+{
+  "entity": {
+    "sensor": {
+      "storage": { "default": "mdi:bucket" },
+      "hidden_storage": { "default": "mdi:history" },
+      "objects": { "default": "mdi:file-multiple" }
+    }
+  }
+}

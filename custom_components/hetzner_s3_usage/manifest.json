@@ -1,0 +1,13 @@
+{
+  "domain": "hetzner_s3_usage",
+  "name": "Hetzner S3 Usage",
+  "codeowners": ["@LenSch98"],
+  "config_flow": true,
+  "documentation": "https://github.com/LenSch98/ha-hetzner-s3-usage",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/LenSch98/ha-hetzner-s3-usage/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

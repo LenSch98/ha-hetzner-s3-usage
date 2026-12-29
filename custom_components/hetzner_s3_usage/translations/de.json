@@ -1,0 +1,58 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "S3-Zugangsdaten",
+        "description": "Verwende einen eigenen Schlüssel für Home Assistant, der nur auflisten darf. Die Anleitung steht in der README.",
+        "data": {
+          "access_key": "Access Key",
+          "secret_key": "Secret Key"
+        }
+      },
+      "buckets": {
+        "title": "Buckets",
+        "description": "Wähle alle Buckets des Hetzner-Kontos aus. Fehlt einer in der Liste, gib ihn als Standort/Name ein, zum Beispiel fsn1/mein-bucket.",
+        "data": {
+          "buckets": "Buckets"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Hetzner Object Storage ist nicht erreichbar.",
+      "invalid_auth": "Access Key oder Secret Key ist falsch.",
+      "no_buckets": "Wähle mindestens einen Bucket aus.",
+      "invalid_bucket": "Ungültige Angabe: {detail}. Erwartet wird Standort/Name mit dem Standort fsn1, nbg1 oder hel1.",
+      "bucket_refused": "Kein Zugriff auf {detail}. Prüfe Standort, Name und Bucket-Policy."
+    },
+    "abort": {
+      "reconfigure_successful": "Die Einstellungen wurden gespeichert.",
+      "single_instance_allowed": "Die Integration ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Preise",
+        "description": "Nettopreise in Euro laut hetzner.com/storage/object-storage.",
+        "data": {
+          "base_hour": "Grundpreis pro Stunde",
+          "base_cap": "Grundpreis maximal pro Monat",
+          "storage_tb_hour": "Zusätzlicher Speicher pro TB-Stunde",
+          "vat": "Mehrwertsteuer in Prozent"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "storage": { "name": "Belegung" },
+      "hidden_storage": { "name": "Alte Versionen und Uploadreste" },
+      "objects": { "name": "Objekte" },
+      "cost": {
+        "name": "Kosten diesen Monat",
+        "state_attributes": { "tracked_since": { "name": "Erfasst seit" } }
+      },
+      "cost_forecast": { "name": "Kostenprognose Monatsende" }
+    }
+  }
+}

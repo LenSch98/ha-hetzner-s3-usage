@@ -1,0 +1,58 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "S3 credentials",
+        "description": "Use a separate key for Home Assistant that may only list. The README explains how.",
+        "data": {
+          "access_key": "Access key",
+          "secret_key": "Secret key"
+        }
+      },
+      "buckets": {
+        "title": "Buckets",
+        "description": "Select all buckets of the Hetzner account. If one is missing from the list, enter it as location/name, for example fsn1/my-bucket.",
+        "data": {
+          "buckets": "Buckets"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Hetzner Object Storage can't be reached.",
+      "invalid_auth": "The access key or secret key is wrong.",
+      "no_buckets": "Select at least one bucket.",
+      "invalid_bucket": "Invalid entry: {detail}. Enter location/name with the location fsn1, nbg1 or hel1.",
+      "bucket_refused": "No access to {detail}. Check the location, name and bucket policy."
+    },
+    "abort": {
+      "reconfigure_successful": "The settings were saved.",
+      "single_instance_allowed": "The integration is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Prices",
+        "description": "Net prices in euros from hetzner.com/storage/object-storage.",
+        "data": {
+          "base_hour": "Base price per hour",
+          "base_cap": "Maximum base price per month",
+          "storage_tb_hour": "Additional storage per TB-hour",
+          "vat": "VAT in percent"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "storage": { "name": "Storage" },
+      "hidden_storage": { "name": "Old versions and upload leftovers" },
+      "objects": { "name": "Objects" },
+      "cost": {
+        "name": "Cost this month",
+        "state_attributes": { "tracked_since": { "name": "Tracked since" } }
+      },
+      "cost_forecast": { "name": "Cost forecast for the month" }
+    }
+  }
+}

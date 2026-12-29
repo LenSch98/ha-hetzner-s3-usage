@@ -1,0 +1,23 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "HomeAssistantListBucket",
+      "Effect": "Allow",
+      "Principal": { "AWS": "arn:aws:iam:::user/p<project_id>:<access_key>" },
+      "Action": [
+        "s3:ListBucket",
+        "s3:ListBucketVersions",
+        "s3:ListBucketMultipartUploads"
+      ],
+      "Resource": "arn:aws:s3:::<bucket_name>"
+    },
+    {
+      "Sid": "HomeAssistantListUploadParts",
+      "Effect": "Allow",
+      "Principal": { "AWS": "arn:aws:iam:::user/p<project_id>:<access_key>" },
+      "Action": "s3:ListMultipartUploadParts",
+      "Resource": "arn:aws:s3:::<bucket_name>/*"
+    }
+  ]
+}
