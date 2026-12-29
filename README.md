@@ -64,7 +64,7 @@ Preisänderungen musst du selbst eintragen.
 ## Grenzen
 
 - **Traffic fehlt.** Mehr als 1 TB ausgehender Traffic im Monat kostet extra und ist nicht abrufbar.
-- **Installationsmonat unvollständig.** Die Kosten zählen ab der ersten Messung (Attribut „Erfasst seit“).
+- **Installationsmonat geschätzt.** Die Zeit vor der ersten Messung wird aus dem Alter der vorhandenen Objekte berechnet. Schon gelöschte Objekte und leere Buckets fehlen darin. Das Attribut „Erfasst seit“ zeigt den Beginn.
 - **Näherung zwischen zwei Messungen.** Gerechnet wird mit dem Mittelwert beider Größen. Maßgeblich ist die Rechnung.
 - **Alle Buckets eintragen.** Grundpreis und Freimenge gelten für das ganze Konto.
 - **Große Buckets brauchen Zeit.** Pro 1.000 Objekte ist mindestens eine Anfrage nötig. Bis zur ersten Messung sind die Sensoren nicht verfügbar.

@@ -21,7 +21,7 @@ from .const import (
     DOMAIN,
     UPDATE_INTERVAL,
 )
-from .costs import Period, advance
+from .costs import Period, advance, backfill, month_start
 from .s3 import S3Client, S3ConnectionError, S3Error, Usage
 
 _LOGGER = logging.getLogger(__name__)
@@ -89,10 +89,17 @@ class UsageCoordinator(DataUpdateCoordinator[UsageData | None]):
 
     async def _async_update_data(self) -> UsageData:
         names = self.config_entry.data[CONF_BUCKETS]
+        tracked_since = self.data.period.since if self.data else dt_util.now()
         try:
             async with asyncio.TaskGroup() as group:
                 tasks = [
-                    group.create_task(self._client.usage(*name.split("/", 1)))
+                    group.create_task(
+                        self._client.usage(
+                            *name.split("/", 1),
+                            month_start(tracked_since),
+                            tracked_since,
+                        )
+                    )
                     for name in names
                 ]
         except* (S3Error, S3ConnectionError) as errors:
@@ -102,9 +109,21 @@ class UsageCoordinator(DataUpdateCoordinator[UsageData | None]):
             name: task.result() for name, task in zip(names, tasks, strict=True)
         }
         now = dt_util.now()
-        data = UsageData(buckets, Period(now, now))
-        if self.data is not None:
-            data.period = advance(self.data.period, now, self.data.billed, data.billed)
+        if self.data is None:
+            period = Period(tracked_since, tracked_since)
+            old_billed = sum(usage.billed for usage in buckets.values())
+        else:
+            period = self.data.period
+            old_billed = self.data.billed
+        if first := [usage.first for usage in buckets.values() if usage.first]:
+            # Runs once: afterwards nothing is older than the start of the period.
+            period = backfill(
+                period,
+                dt_util.as_local(dt_util.utc_from_timestamp(min(first))),
+                sum(usage.earlier_byte_hours for usage in buckets.values()),
+            )
+        data = UsageData(buckets, period)
+        data.period = advance(period, now, old_billed, data.billed)
         await self._store.async_save(
             {
                 "buckets": {name: asdict(usage) for name, usage in buckets.items()},

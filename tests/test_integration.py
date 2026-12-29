@@ -1,6 +1,6 @@
 """Setup, sensors and flows in a real Home Assistant core."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 import pytest
@@ -122,6 +122,41 @@ async def test_cost_survives_restart(hass, freezer) -> None:
         await _setup(hass, entry)
     assert float(_state(hass, entry, "cost").state) == pytest.approx(
         expected * 10 / 6, rel=0.01
+    )
+
+
+async def test_time_before_installation_is_added_once(hass, freezer) -> None:
+    """An existing 0.1.0 installation catches up and then matches the console."""
+    await hass.config.async_set_time_zone("Europe/Berlin")
+    entry = _entry(hass)
+    freezer.move_to("2026-12-29 20:25:00+01:00")
+    plain = Usage(objects=1, current=920 * 10**9, billed=920 * 10**9)
+    with patch.object(S3Client, "usage", return_value=plain):
+        await _setup(hass, entry)
+    assert float(_state(hass, entry, "cost").state) == 0
+
+    first = datetime.fromisoformat("2026-12-24T16:51:00+01:00").timestamp()
+
+    async def usage(self, location, bucket, start, end):
+        late = first < end.timestamp()
+        return Usage(
+            objects=1,
+            current=920 * 10**9,
+            billed=920 * 10**9,
+            first=first if late else None,
+            earlier_byte_hours=920 * 10**9 * 123.5 if late else 0,
+        )
+
+    freezer.move_to("2026-12-29 20:29:00+01:00")
+    with patch.object(S3Client, "usage", usage):
+        for _ in range(2):
+            await entry.runtime_data.async_refresh()
+            await hass.async_block_till_done()
+            assert float(_state(hass, entry, "cost").state) == pytest.approx(
+                1.53, abs=0.005
+            )
+    assert entry.runtime_data.data.period.tb_hours == pytest.approx(
+        0.92 * 123.6, rel=0.001
     )
 
 

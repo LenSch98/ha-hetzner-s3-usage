@@ -1,6 +1,6 @@
 """S3 client."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 
 from botocore.auth import S3SigV4Auth
@@ -11,6 +11,8 @@ import pytest
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from custom_components.hetzner_s3_usage import s3
+
+EARLY = datetime(2020, 1, 1, tzinfo=UTC)
 
 
 @pytest.mark.parametrize(
@@ -39,11 +41,14 @@ def test_signature_matches_botocore(url, params) -> None:
 
 async def test_usage_counts_everything(hass, filled) -> None:
     client = s3.S3Client(async_get_clientsession(hass), "k", "s")
-    usage = await client.usage("fsn1", "demo")
+    end = datetime.now(UTC) + timedelta(hours=10)
+    usage = await client.usage("fsn1", "demo", EARLY, end)
     assert usage.objects == 3
     assert usage.current == 170_100
     assert usage.hidden == 200_000 + 80_000 + 500_000
     assert usage.total == 950_100
+    assert usage.first == pytest.approx(datetime.now(UTC).timestamp(), abs=60)
+    assert usage.earlier_byte_hours == pytest.approx(514_000 * 10, rel=0.01)
     assert usage.billed == 64_000 + 200_000 + 100_000 + 70_000 + 80_000 + 500_000
 
 
@@ -53,7 +58,7 @@ async def test_all_pages_are_read(hass, moto_s3) -> None:
         moto_s3.put_object(Bucket="many", Key=f"chunk +ü{i:05}", Body=b"12345")
     client = s3.S3Client(async_get_clientsession(hass), "k", "s")
     with patch.object(client, "_get", wraps=client._get) as get:
-        usage = await client.usage("fsn1", "many")
+        usage = await client.usage("fsn1", "many", EARLY, EARLY)
     assert get.call_count == 3  # two pages of versions, one of uploads
     assert usage.objects == 1003
     assert usage.current == 5015
@@ -62,7 +67,7 @@ async def test_all_pages_are_read(hass, moto_s3) -> None:
 async def test_refused(hass, moto_s3) -> None:
     client = s3.S3Client(async_get_clientsession(hass), "k", "s")
     with pytest.raises(s3.S3Error, match="NoSuchBucket"):
-        await client.usage("fsn1", "missing")
+        await client.usage("fsn1", "missing", EARLY, EARLY)
 
 
 async def test_redirect_is_no_success(hass, aioclient_mock) -> None:

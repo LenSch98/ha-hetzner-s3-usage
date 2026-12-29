@@ -44,6 +44,9 @@ class Usage:
     current: int = 0
     hidden: int = 0  # old versions and parts of unfinished uploads
     billed: int = 0  # everything, with the minimum billed object size
+    # What today's objects tell about the time before the tracking started:
+    first: float | None = None  # timestamp of the oldest one, not before the month
+    earlier_byte_hours: float = 0.0
 
     @property
     def total(self) -> int:
@@ -166,9 +169,15 @@ class S3Client:
         await self._get(url, location, {"versions": "", "max-keys": "1"})
         await self._get(url, location, {"uploads": "", "max-uploads": "1"})
 
-    async def usage(self, location: str, bucket: str) -> Usage:
-        """Add up all versions and unfinished uploads of a bucket."""
+    async def usage(
+        self, location: str, bucket: str, start: datetime, end: datetime
+    ) -> Usage:
+        """Add up all versions and unfinished uploads of a bucket.
+
+        Objects uploaded before end also count for the time from start to end.
+        """
         usage = Usage()
+        start_ts, end_ts = start.timestamp(), end.timestamp()
         async for page in self._pages(
             location,
             bucket,
@@ -177,7 +186,13 @@ class S3Client:
         ):
             for version in page.iterfind("Version"):
                 size = int(version.findtext("Size") or 0)
-                usage.billed += max(size, MIN_BILLED_OBJECT)
+                billed = max(size, MIN_BILLED_OBJECT)
+                usage.billed += billed
+                modified = datetime.fromisoformat(version.findtext("LastModified") or "")
+                since = max(modified.timestamp(), start_ts)
+                if since < end_ts:
+                    usage.first = min(since, usage.first or since)
+                    usage.earlier_byte_hours += billed * (end_ts - since) / 3600
                 if version.findtext("IsLatest") == "true":
                     usage.objects += 1
                     usage.current += size

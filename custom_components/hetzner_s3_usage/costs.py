@@ -54,6 +54,11 @@ def advance(period: Period, now: datetime, old_bytes: int, new_bytes: int) -> Pe
     )
 
 
+def backfill(period: Period, first: datetime, byte_hours: float) -> Period:
+    """Add the time from the first upload until the tracking started."""
+    return Period(first, period.until, period.tb_hours + byte_hours / TB)
+
+
 def cost(hours: float, tb_hours: float, prices: Mapping[str, float]) -> float:
     """Return the gross cost in EUR."""
     base = min(hours * prices[CONF_BASE_HOUR], prices[CONF_BASE_CAP])
