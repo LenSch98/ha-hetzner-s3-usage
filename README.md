@@ -1,3 +1,5 @@
+<img src="custom_components/hetzner_s3_usage/brand/icon.png" alt="" width="96">
+
 # Hetzner S3 Usage
 
 Home-Assistant-Integration für die Belegung und Kosten von Hetzner Object Storage.

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- handle -->
+  <path d="M84 158C84 -26 396 -26 396 158" fill="none" stroke="#0e9f95" stroke-width="30" stroke-linecap="round"/>
+  <!-- bucket -->
+  <path d="M58 172H422L386 462Q381 498 345 498H135Q99 498 94 462Z" fill="#14b8a6"/>
+  <rect x="28" y="140" width="424" height="64" rx="32" fill="#0b7f78"/>
+  <!-- usage bars -->
+  <g fill="#ffffff">
+    <rect x="102" y="354" width="48" height="90" rx="12"/>
+    <rect x="168" y="304" width="48" height="140" rx="12"/>
+    <rect x="234" y="250" width="48" height="194" rx="12"/>
+  </g>
+  <!-- coin -->
+  <circle cx="394" cy="394" r="112" fill="#0b7f78"/>
+  <circle cx="394" cy="394" r="92" fill="#fbbf24"/>
+  <path d="M432 356A52 52 0 1 0 432 432M326 382H400M326 408H400" fill="none" stroke="#7c4a03" stroke-width="19" stroke-linecap="round"/>
+</svg>
